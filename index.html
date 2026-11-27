@@ -2558,6 +2558,12 @@ function posa(n,dt){
         o.cot.rotation.z=o.cot.rotation.z*(1-desl)+(on?.7:.3)*Math.max(0,-w)*amp*desl});
       rz=rz*(1-desl)+(on?.1*Math.sin(m.ondF+1.2)*amp*desl:0);cy+=on?.035*Math.sin(m.ondF+2.4)*amp*desl:0;
       hz=lerp(hz,on?.07*Math.sin(m.ondF+.4)*amp:0,desl);hx*=1-desl;rx=es===1?lerp(rx,Math.PI,desl):rx*(1-desl);
+      if(on&&es===2){                                                         // filipina (27/11): 1º toque puxa os dois braços até as coxas, 2º uma golfinhada com os braços colados, 3º pernada e sobe
+        const k=n.ondK||0,t=S.t-(n.ondT||0),pux=k>=2?1:k===1?clamp(t/.4,0,1):0,gol=k===2?Math.sin(Math.PI*clamp(t/.45,0,1)):0;
+        [m.bE,m.bD].forEach((o,j)=>{o.rotation.z=lerp(o.rotation.z,-3.0*pux,desl);o.rotation.y=lerp(o.rotation.y,(j?-1:1)*(.13+.25*Math.sin(Math.PI*pux)),desl);
+          o.cot.rotation.z=lerp(o.cot.rotation.z,-.5*Math.sin(Math.PI*pux)*(k===1?1:0),desl)});
+        [m.pE,m.pD].forEach(o=>{o.rotation.z=lerp(o.rotation.z,-.42*gol,desl);o.cot.rotation.z=lerp(o.cot.rotation.z,.7*gol,desl)});
+        rz=lerp(rz,.08*gol,desl)}
     }
   }else{                                                                      // chegou: fica em pé na água, de frente para a piscina
     giro=n.x<POOL/2?0:Math.PI;rz=Math.PI/2+.07*Math.sin(T*2.3+n.i);cx=.5;cy=-.05+.04*Math.sin(T*3+n.i);hz=.05;
@@ -3262,6 +3268,7 @@ function ondEntra(n){
   if(S.prova==='jet'||n.remoto)return;
   const pe=iE(n.perna)===2;
   n.ond=1;n.ondK=0;n.ondTq=undefined;n.ondT=0;n.ondT0=0;n.ondIv=0;n.ondR=.5;n.ondSolto=0;n.ondAv=0;n.ondBom=0;n.ondP=[-1e9,-1e9];
+  if(n.humano&&typeof fala==='function')fala(n,pe?'Filipina! Puxa, golfinho, pernada':'Ondulação! Toc toc toc');   // 27/11: deixar claro o que vem depois da virada
   n.ondAte=n.humano?(pe?9+Math.random()*.6:9.8+Math.random()*1.4):(pe?4+Math.random()*1.5:8+Math.random()*4);   // até onde vai quem ondula sozinho (bicho, ou jogador em AUTO)
 }
 /* sai da ondulação. como: 'bom' (subiu por conta própria), 'lento' (perdeu o embalo), 'so' (o jogo subiu por ele depois do aviso), 'falta' (passou do limite) */
@@ -3392,17 +3399,18 @@ function aperta(i,lado){
   if(e.tipo==='tempo'){                                         // borboleta e peito, como no começo: um toque por braçada, quando o anel fecha
     if(S.t-(n.tqT===undefined?-9:n.tqT)<.12)return;              // A e D juntas contam um toque só
     n.tqT=S.t;
+    if(n.ultB<0&&S.t<n.t0+e.per*.5)n.t0=S.t;                     // 27/11: a primeira braçada depois do mergulho, da virada ou da ondulação marca o ritmo (antes caía em "Calma!" e não andava)
     const k=Math.round((S.t-n.t0)/e.per),d=Math.abs(S.t-(n.t0+k*e.per));
     if(k<0||k<=n.ultB){ganho=.08;tb=-.1;n.combo=0;txt='Calma!';SOM.erro();sinal(n,'r')}
     else{n.ultB=k;
       if(d<=e.jp){ganho=1.45*e.gk;tb=.12;n.combo++;txt=n.combo>1?'Perfeito x'+n.combo:'Perfeito!';SOM.perfeito();sinal(n,'v')}
       else if(d<=e.jb){ganho=e.gk;tb=.05;n.combo=0;txt='Bom';SOM.bom();sinal(n,'a')}
-      else{ganho=.08;tb=-.1;n.combo=0;txt='Fora do tempo';SOM.erro();sinal(n,'r')}
+      else{ganho=.4*e.gk;tb=-.05;n.combo=0;txt='Fora do tempo';SOM.erro();sinal(n,'r')}   // fora do tempo anda menos, mas anda (27/11: 'tem hora que não vai')
       if(ganho>.5)espirra(n.x+n.dir*.7,.05,z,7,1.8);if(ganho>1.2)estrelas(n)}
   }else{                                                        // livre e costas: alterna as duas teclas
     if(lado!==n.lado){ganho=e.imp;tb=.018;n.lado=lado;sinal(n,'v');espirra(n.x+n.dir*.6,.05,z+(lado?-.35:.35),2,1.4);
       if(S.t-(n.somT||0)>.16){n.somT=S.t;SOM.agua()}}
-    else{ganho=.06;if(S.t-(n.calmaT||-9)>.8){n.calmaT=S.t;txt='Alterne! Outro braço';sinal(n,'r')}}
+    else{ganho=e.imp*.4;if(S.t-(n.calmaT||-9)>.8){n.calmaT=S.t;txt='Alterne! Outro braço';sinal(n,'r')}}
   }
   const vant=(n.i===HL&&S.vant&&!SITE),emTurbo=n.turboT>0;
   const teto=e.cap*(emTurbo?1.25:1)*(vant?1.1:1);
@@ -3494,7 +3502,7 @@ function nada(n,dt){
     if(n.perna===NPERNAS-1){n.vira=0;n.x=n.dir>0?POOL:0;n.estado='fim';if(viva){n.tFim=tw;chegou(n)}}
     else{
       const boa=n.vira&&n.viraOk;n.vira=0;
-      parcial(n,tw);n.perna++;n.dir*=-1;n.x=n.dir>0?sobra:POOL-sobra;n.v=Math.max(n.v,2.8);n.t0=S.t+.55;n.ultB=-1;n.lado=-1;ondEntra(n);
+      regraParede(n,iE(n.perna),iE(n.perna+1),0);parcial(n,tw);n.perna++;n.dir*=-1;n.x=n.dir>0?sobra:POOL-sobra;n.v=Math.max(n.v,2.8);n.t0=S.t+.55;n.ultB=-1;n.lado=-1;ondEntra(n);
       espirra(n.x,.05,z,10,2.2);
       if(viva)narraVirada(n);                                  // o narrador primeiro; a vovó espera a vez
       if(viva&&n.casa)grita(n.i);
@@ -3504,7 +3512,14 @@ function nada(n,dt){
     }
   }
 }
+/* regra oficial da parede (World Aquatics, Parte Dois: livre 5.2, costas 6.4/6.5, peito 7.7, borboleta 8.5), mostrada ao jogador da casa
+   em cada virada e na chegada (27/11: 'atenção nos estilos, viradas e tudo') */
+function regraParede(n,es,prox,fim){
+  if(!n.humano||n.remoto||typeof popTexto!=='function')return;
+  const t=es===2||es===0?'Duas mãos juntas na parede!':es===1?(fim||prox===2?'Tocou de costas!':'Virada: sai de costas'):'Encostou na parede!';
+  popTexto(n,t,'#3EC6E0')}
 function chegou(n){
+  regraParede(n,iE(n.perna),-1,1);
   if(n.dsq){                                                   // desclassificado: completa a prova, mas não entra na classificação nem vale recorde
     n.parc.push(n.tFim);espirra(n.x,.1,zDe(n),18,2.6);trocaControle(n);fala(n,'Desclassificado · '+dsqDe(n)[0]);
     if(S.nad.every(o=>!o.humano||o.estado==='fim')){S.fase='chegada';S.fimEm=S.t+2}
@@ -3836,6 +3851,9 @@ function avisaRM(txt,cls){
   '.fb{max-width:calc(100% - 20px);box-sizing:border-box;background:#04121fd9;padding:1px 7px;border-radius:8px;z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;transform-origin:right center}'+
   '.fb.pop{animation:pop2 1.4s ease-out}'+
   '@keyframes pop2{0%{opacity:1;transform:translateY(5px) scale(.85)}10%{transform:translateY(0) scale(1.1)}20%{transform:none}72%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}'+
+  '.ondtit{display:block;font-style:normal;font-weight:800;font-size:clamp(12px,1.7vw,17px);letter-spacing:.12em;color:#3EC6E0;margin-bottom:2px}'+
+  '.pad.ondon{box-shadow:inset 0 0 0 3px #3EC6E0,inset 0 0 40px #3EC6E055;animation:ondpad 1s ease-in-out infinite alternate}.pad.ondon.sobe{box-shadow:inset 0 0 0 3px #FFC83D,inset 0 0 40px #FFC83D66}'+
+  '@keyframes ondpad{100%{box-shadow:inset 0 0 0 3px #3EC6E0,inset 0 0 18px #3EC6E033}}'+
   '.bt.ond.pe3{flex:1.05;font-size:clamp(12px,1.7vw,17px);letter-spacing:.02em}#pads.n4 .bt.ond.pe3,#pads.n3 .bt.ond.pe3{font-size:11px}.bt.ond.pe3+.ondm .ritmo i{animation-duration:.6s}';
   document.head.appendChild(st)})();
 /* regra oficial: a escolha fica numa chave própria (ver a1); a caixinha das opções é ligada em a6c */
@@ -3845,7 +3863,19 @@ function avisaRM(txt,cls){
   +'Só aperte quando o botão ficar verde: quem sai antes leva um aviso (com a regra oficial ligada, é desclassificado). No nado costas a saída é de dentro da água. '
   +'<b>Borboleta e peito:</b> um toque por braçada, quando o anel fechar no JÁ (o peito é mais lento). <b>Costas e livre:</b> alterne as duas teclas bem rápido, como quem corre. '
   +'Debaixo d’água: as suas duas teclas, toc toc toc (no celular, o botão), e suba no “Sobe!”; '
-  +'na saída do peito são três vezes: puxa, golfinho, pernada. Apertando bastante, enche o turbo. A linha dourada na água é o recorde mundial.'})();
+  +'na saída do peito são três vezes: puxa, golfinho, pernada. Apertando bastante, enche o turbo. A linha dourada na água é o recorde mundial.'
+  +'<span class="regof"><b>Regras oficiais da World Aquatics</b>'
+  +'<i>Saiu antes do sinal? Fora da prova (4.4).</i>'
+  +'<i>Costas: a largada é dentro da água, com as duas mãos na pegada (4.2, 6.1).</i>'
+  +'<i>Depois do mergulho e de cada virada, no máximo 15 m debaixo d’água. No peito não vale essa regra (5.3, 6.3, 8.6).</i>'
+  +'<i>Peito: debaixo d’água, uma braçada grande até as coxas, uma golfinhada e uma pernada: é a filipina. A cabeça sai antes da segunda braçada (7.1).</i>'
+  +'<i>Peito e borboleta: na virada e na chegada, as duas mãos juntas na parede (7.7, 8.5).</i>'
+  +'<i>Costas: na virada pode virar de barriga, mas sai da parede de costas; na chegada, toca de costas (6.4, 6.5).</i>'
+  +'<i>Borboleta: os dois braços juntos por cima da água e as pernas juntas, sem perna de sapo (8.3, 8.4).</i>'
+  +'<i>Medley sozinho: borboleta, costas, peito e livre. Em equipe: costas, peito, borboleta e livre (9.1, 9.2).</i>'
+  +'<i>Toda virada encosta na parede. Não puxe a corda da raia nem mude de raia (10.2).</i></span>'})();
+(function(){const st=document.createElement('style');st.textContent='.regof{display:block;margin-top:8px;padding:8px 10px;border-radius:10px;background:#3EC6E014;border:1px solid #3EC6E055}'
+  +'.regof b{display:block;color:#3EC6E0;margin-bottom:3px}.regof i{display:block;font-style:normal;padding-left:12px;position:relative;margin:2px 0}.regof i:before{content:"•";position:absolute;left:0;color:#3EC6E0}';document.head.appendChild(st)})();
 const SINC={v:[.37,.83,.55],a:[1,.78,.24],r:[1,.35,.31]};
 function sinal(n,q){                                      // q: 'v' acertou, 'a' quase, 'r' errou
   if(!n||n.remoto)return;const ag=performance.now();
@@ -3859,7 +3889,7 @@ const ondTeclas=n=>S.nad.filter(o=>o.humano&&!o.remoto).length===1?['A','D (ou �
 /* pisca o miolo do pad: verde quando o chute valeu, vermelho quando saiu fora do ritmo */
 function ondPisca(n,ok){sinal(n,ok===2?'a':ok?'v':'r');const m=n.ondM;if(!m)return;m.classList.remove('ok','ruim','meio');void m.offsetWidth;m.classList.add(ok===2?'meio':ok?'ok':'ruim');if(ok===1)treme(8)}
 /* saída do peito: o botão diz qual é o próximo dos três movimentos */
-const PEITO3=['PUXA','GOLFINHO','PERNADA'];
+const PEITO3=['1 · PUXA','2 · GOLFINHO','3 · PERNADA'];          // filipina oficial: uma braçada até as pernas, uma golfinhada, uma pernada de peito (27/11)
 function ondRotulo(n){if(n.tipoCtl==='ond'&&n.bts&&n.bts[0]&&!n.ondSobeV)n.bts[0].textContent=PEITO3[Math.min(n.ondK||0,2)]}
 /* barra dos metros submersos e o alerta de subir */
 function ondTela(n,d,lim){if(!n.ondBar)return;n.ondBar.style.width=(clamp(d/lim,0,1)*100).toFixed(1)+'%';
@@ -3925,14 +3955,15 @@ function trocaControle(n){
   else if(tipo==='vira')c.innerHTML='<button class="beat vira" data-l="0"><span class="alvo">'+(n.perna===NPERNAS-1?'TOCA!':'VIRA!')+'</span><span class="ring"></span></button>';
   else if(tipo==='ond'){                                          // submerso: um botão só, um toque por chute. No peito são três toques: braçada, golfinhada e pernada
     const k=ondTeclas(n),lim=ondLim(n),pe=iE(n.perna)===2,solo=S.nad.filter(o=>o.humano&&!o.remoto).length===1;
-    const meio='<div class="ondm"><b>'+(TOQUE?(pe?'Saída do peito: toque 3 vezes':'Toque o botão: toc toc toc'):(pe?'Saída do peito: '+k[0]+' e '+k[1]+', 3 toques':k[0]+' e '+k[1]+': toc toc toc'))+'</b><em class="ritmo"><i></i>'+(pe?'puxa · golfinho · pernada':'no ritmo da bolinha · não segure')+'</em><div class="ondb"><i></i><u style="left:'+(ondAvisa(n)/lim*100).toFixed(0)+'%"></u></div>'
-      +'<small>'+(pe?'braçada longa, uma golfinhada e uma pernada':(solo&&!TOQUE?'ou só o espaço · ':'')+'sobe antes dos '+lim+' m')+'</small></div>';
+    const meio='<div class="ondm"><i class="ondtit">'+(pe?'FILIPINA':'ONDULAÇÃO')+'</i><b>'+(TOQUE?(pe?'Toque 3 vezes':'Toque o botão: toc toc toc'):(pe?k[0]+' e '+k[1]+': 3 toques':k[0]+' e '+k[1]+': toc toc toc'))+'</b><em class="ritmo"><i></i>'+(pe?'puxa · golfinho · pernada':'no ritmo da bolinha · não segure')+'</em><div class="ondb"><i></i><u style="left:'+(ondAvisa(n)/lim*100).toFixed(0)+'%"></u></div>'
+      +'<small>'+(pe?'e sobe para nadar':(solo&&!TOQUE?'ou só o espaço · ':'')+'sobe antes dos '+lim+' m')+'</small></div>';
     c.innerHTML='<button class="bt ond vez'+(pe?' pe3':'')+'" data-l="0">'+(pe?PEITO3[0]:'CHUTE')+'</button>'+meio;
     n.ondM=c.querySelector('.ondm');n.ondBar=c.querySelector('.ondb i');n.ondTxt=c.querySelector('.ondm b')}
   else if(tipo==='tempo')c.innerHTML='<button class="beat" data-l="0" style="overflow:hidden"><span class="alvo">JÁ</span><span class="ring"></span></button>';                       // um botão grande: qualquer tecla vale
   else if(tipo==='jet')c.innerHTML='<button class="bt jet" data-l="0" aria-label="Faixa da esquerda">◀</button><button class="bt jet" data-l="1" aria-label="Faixa da direita">▶</button>';
   else if(tipo==='alt')c.innerHTML='<button class="bt enche" data-l="0">ESQ</button><button class="bt enche" data-l="1">DIR</button>';
   else c.innerHTML='<div class="beat"><span class="alvo">'+(n.dsq?'DSQ':n.pos+'º')+'</span></div>';
+  n.pad.classList.toggle('ondon',tipo==='ond');
   n.tipoCtl=tipo;n.ring=c.querySelector('.ring');n.bts=[...c.querySelectorAll('.bt')];
   if(tipo==='pula')semaforo();else if(tipo==='vira')viraTela(n,viraResta(n));
   c.querySelectorAll('button').forEach(b=>{

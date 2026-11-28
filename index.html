@@ -2610,7 +2610,8 @@ function posa(n,dt){
     const q=Math.round((ALTA?3:1)+n.v*(ALTA?1.5:.7)),xf=n.x+n.dir*(m.cx+.72*e),f2=1.1+n.v*.4,lz=(iE(n.perna)===1?-1:1)*n.dir*.27*e;
     if(entra===3){espirra(xf,.04,z+.3*e,q,f2);espirra(xf,.04,z-.3*e,q,f2)}
     else if(entra===4)espirra(n.x+n.dir*.45,.04,z,Math.max(1,q-1),f2*.8);
-    else espirra(xf,.04,z+(entra===1?lz:-lz),q,f2)}
+    else espirra(xf,.04,z+(entra===1?lz:-lz),q,f2);
+    if(ALTA&&entra!==4){const a=aneis[nAnel++%aneis.length];a.v=1;a.o.visible=true;a.o.position.set(xf,.03,z+(entra===1?lz:entra===2?-lz:0));a.e=.22+n.v*.05}}   // v34: roda de espuma onde a mão entra
 }
 
 /* ===== b12: o show. Faíscas coloridas que brilham de verdade (fogos, chafarizes de faísca, rastro arco-íris do turbo,
@@ -2662,16 +2663,17 @@ function showPodio(){if(CALMO||S.prova==='jet')return;chafs.length=0;[-4.7,-3.4,
 const pops=[];let nPop=0;
 for(let k=0;k<(ALTA?10:6);k++){const c=document.createElement('canvas');c.width=448;c.height=128;const t=new THREE.CanvasTexture(c);
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false,depthWrite:false,opacity:0}));s.visible=false;s.renderOrder=6;cena.add(s);soTela.push(s);pops.push({s,c,t,v:0,x:0,z:0})}
-function popTexto(n,txt,cor){
+function popTexto(n,txt,cor,op){
   if(S.prova==='jet'||CALMO)return;const p=pops[nPop++%pops.length],g=p.c.getContext('2d');g.clearRect(0,0,448,128);
   g.font='900 60px Montserrat,Unbounded,"Arial Black",Arial';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
   g.lineWidth=14;g.strokeStyle='#04121F';g.strokeText(txt.toUpperCase(),224,66,420);g.fillStyle=cor;g.fillText(txt.toUpperCase(),224,66,420);
-  p.t.needsUpdate=true;p.v=1;p.x=n.x+n.dir*.4;p.z=RAIAS[n.i];p.s.visible=true}
+  p.t.needsUpdate=true;p.v=1;p.dx=op&&op.dx||0;p.esc=op&&op.esc||1;p.x=n.x+n.dir*(.4+p.dx);p.z=RAIAS[n.i];p.s.visible=true;
+  p.n=n;p.dy=0;pops.forEach(o=>{if(o!==p&&o.n===n&&o.dx===p.dx&&o.v>0)o.dy+=1})}     // v34: frase nova do mesmo nadador empurra a anterior para cima (antes uma escrevia em cima da outra)
 const _pv=new THREE.Vector3();
 function movePops(dt){
   pops.forEach(p=>{if(p.v<=0)return;p.v-=dt*1.15;if(p.v<=0){p.s.visible=false;p.s.material.opacity=0;return}
     const k=1-p.v,e=k<.14?k/.14*1.22:Math.max(1,1.22-(k-.14)*1.6),fd=clamp(cam.position.distanceTo(_pv.set(p.x,1,p.z))/11,.7,2.2);
-    p.s.position.set(p.x,.95+k*.85,p.z);p.s.scale.set(2.2*e*fd,.629*e*fd,1);p.s.material.opacity=p.v>.3?1:p.v/.3})}
+    p.s.position.set(p.x,.95+(p.dy||0)*.85*fd+k*.85,p.z);p.s.scale.set(2.2*e*fd*(p.esc||1),.629*e*fd*(p.esc||1),1);p.s.material.opacity=p.v>.3?1:p.v/.3})}
 /* anel de luz colorido na água em volta do nadador: o sinal de acerto (verde), quase (amarelo) e erro (vermelho) */
 const texSinal=texCanvas(128,128,g=>{const r=g.createRadialGradient(64,64,20,64,64,62);
   r.addColorStop(0,'rgba(255,255,255,0)');r.addColorStop(.62,'rgba(255,255,255,.95)');r.addColorStop(.8,'rgba(255,255,255,.4)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
@@ -3517,7 +3519,7 @@ function nada(n,dt){
 function regraParede(n,es,prox,fim){
   if(!n.humano||n.remoto||typeof popTexto!=='function')return;
   const t=es===2||es===0?'Duas mãos juntas na parede!':es===1?(fim||prox===2?'Tocou de costas!':'Virada: sai de costas'):'Encostou na parede!';
-  popTexto(n,t,'#3EC6E0')}
+  popTexto(n,t,'#3EC6E0',{dx:1.7,esc:.88})}     // v34: a regra aparece menor, na borda, sem cobrir o TURBO do nadador
 function chegou(n){
   regraParede(n,iE(n.perna),-1,1);
   if(n.dsq){                                                   // desclassificado: completa a prova, mas não entra na classificação nem vale recorde
@@ -3802,7 +3804,7 @@ function anuncia(txt,dur){const b=$('#big');b.textContent=txt;b.classList.add('s
 function treme(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 function fala(n,txt){
   if(/Perfeito|TURBO|relâmpago|Agora:/.test(txt)){const mc=txt.match(/x(\d+)/);                // a palavra salta na piscina, em cima do nadador
-    if(!mc||+mc[1]===3||+mc[1]%5===0)popTexto(n,txt.replace(/ ?RT .*$/,''),/TURBO/.test(txt)?'#3EC6E0':/Agora/.test(txt)?'#F2FAFC':'#FFC83D')}
+    if((!mc||+mc[1]===3||+mc[1]%5===0)&&!(/Agora:/.test(txt)&&pops.some(o=>o.n===n&&o.v>.4)))popTexto(n,txt.replace(/ ?RT .*$/,''),/TURBO/.test(txt)?'#3EC6E0':/Agora/.test(txt)?'#F2FAFC':'#FFC83D')}
   if(!n.pad)return;const f=n.pad.querySelector('.fb');f.textContent=txt;
   f.classList.remove('pop');void f.offsetWidth;f.classList.add('pop');
   if(/Perfeito|TURBO|relâmpago/.test(txt))treme(14);
@@ -3850,6 +3852,10 @@ function avisaRM(txt,cls){
   /* a frase que explica o erro: maior, inteira dentro do pad e 1,4 s na tela (antes sumia em meio segundo) */
   '.fb{max-width:calc(100% - 20px);box-sizing:border-box;background:#04121fd9;padding:1px 7px;border-radius:8px;z-index:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;transform-origin:right center}'+
   '.fb.pop{animation:pop2 1.4s ease-out}'+
+  /* v34: o aviso sobe para a linha do nome (antes cobria o título ONDULAÇÃO); no celular o meio fica só com o essencial */
+  '.pad .fb{top:9px}@media (max-width:640px){.pad .fb{top:34px}}'+
+  '.ondm{gap:2px}.ondm .ondtit{background:#04121fd9;padding:1px 8px;border-radius:6px;max-width:100%;box-sizing:border-box;overflow:hidden;font-size:clamp(11px,1.3vw,13px);line-height:1.25;margin:0;flex:none}'+
+  '@media (max-width:560px){.ondm small{display:none}.ondm .ritmo{font-size:0}.ondm b{font-size:12px}.ondm .ondtit{font-size:9px;letter-spacing:0;padding:1px 4px}}'+
   '@keyframes pop2{0%{opacity:1;transform:translateY(5px) scale(.85)}10%{transform:translateY(0) scale(1.1)}20%{transform:none}72%{opacity:1}100%{opacity:0;transform:translateY(-8px)}}'+
   '.ondtit{display:block;font-style:normal;font-weight:800;font-size:clamp(12px,1.7vw,17px);letter-spacing:.12em;color:#3EC6E0;margin-bottom:2px}'+
   '.pad.ondon{box-shadow:inset 0 0 0 3px #3EC6E0,inset 0 0 40px #3EC6E055;animation:ondpad 1s ease-in-out infinite alternate}.pad.ondon.sobe{box-shadow:inset 0 0 0 3px #FFC83D,inset 0 0 40px #FFC83D66}'+
@@ -3955,7 +3961,7 @@ function trocaControle(n){
   else if(tipo==='vira')c.innerHTML='<button class="beat vira" data-l="0"><span class="alvo">'+(n.perna===NPERNAS-1?'TOCA!':'VIRA!')+'</span><span class="ring"></span></button>';
   else if(tipo==='ond'){                                          // submerso: um botão só, um toque por chute. No peito são três toques: braçada, golfinhada e pernada
     const k=ondTeclas(n),lim=ondLim(n),pe=iE(n.perna)===2,solo=S.nad.filter(o=>o.humano&&!o.remoto).length===1;
-    const meio='<div class="ondm"><i class="ondtit">'+(pe?'FILIPINA':'ONDULAÇÃO')+'</i><b>'+(TOQUE?(pe?'Toque 3 vezes':'Toque o botão: toc toc toc'):(pe?k[0]+' e '+k[1]+': 3 toques':k[0]+' e '+k[1]+': toc toc toc'))+'</b><em class="ritmo"><i></i>'+(pe?'puxa · golfinho · pernada':'no ritmo da bolinha · não segure')+'</em><div class="ondb"><i></i><u style="left:'+(ondAvisa(n)/lim*100).toFixed(0)+'%"></u></div>'
+    const meio='<div class="ondm"><i class="ondtit">'+(pe?'FILIPINA':'ONDULAÇÃO')+'</i><b>'+(TOQUE?(pe?'Toque 3 vezes':'Toque: toc toc toc'):(pe?k[0]+' e '+k[1]+': 3 toques':k[0]+' e '+k[1]+': toc toc toc'))+'</b><em class="ritmo"><i></i>'+(pe?'puxa · golfinho · pernada':'no ritmo da bolinha · não segure')+'</em><div class="ondb"><i></i><u style="left:'+(ondAvisa(n)/lim*100).toFixed(0)+'%"></u></div>'
       +'<small>'+(pe?'e sobe para nadar':(solo&&!TOQUE?'ou só o espaço · ':'')+'sobe antes dos '+lim+' m')+'</small></div>';
     c.innerHTML='<button class="bt ond vez'+(pe?' pe3':'')+'" data-l="0">'+(pe?PEITO3[0]:'CHUTE')+'</button>'+meio;
     n.ondM=c.querySelector('.ondm');n.ondBar=c.querySelector('.ondb i');n.ondTxt=c.querySelector('.ondm b')}

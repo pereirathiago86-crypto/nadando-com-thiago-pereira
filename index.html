@@ -390,6 +390,9 @@ html.site .vagas{grid-template-columns:repeat(2,1fr)}
 @keyframes ganha{from{transform:scale(.3) rotate(-40deg)}}
 @media (max-width:420px){.desafio{flex-wrap:wrap}#dsFiz{flex:1 1 100%}}
 @media (prefers-reduced-motion:reduce){.cjonda,.cjanel,.cjtoc,.cjest,.desafio.ganhou .fig{animation:none}}
+
+/* v34: o jogo se chama "Nadando com Thiago Pereira" também na versão da família */
+#tit small{display:block;font:600 clamp(10px,2.4vw,13px)/1 var(--body);letter-spacing:.34em;color:var(--aqua);margin-bottom:7px;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -409,7 +412,7 @@ html.site .vagas{grid-template-columns:repeat(2,1fr)}
     <section id="menu" class="screen">
       <div class="card">
         <div class="eyebrow" id="menuSub">Final · 8 raias · 100 m medley</div>
-        <h1 id="tit">Thiago <i>×</i> Luca</h1>
+        <h1 id="tit"><small>Nadando com</small>Thiago Pereira</h1>
         <p id="rmMenu" class="rmtxt"></p>
         <div class="turma" id="turma" aria-hidden="true"></div>
         <div class="vs">

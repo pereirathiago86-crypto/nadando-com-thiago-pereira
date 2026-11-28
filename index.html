@@ -3541,6 +3541,7 @@ function chegou(n){
   if(n.casa)setTimeout(()=>grita(n.i,true),80);                // a vovó grita depois do narrador
   if(!n.humano){if(n.pos===1)narra(ONome(n)+' bateu na frente!',2,LOCUB[n.nome]||'frente');return}
   trocaControle(n);SOM.toque();showChegada(n);
+  if(!DEMO&&!n.remoto&&S.prova!=='jet'&&DISTT===100&&n.tFim>=(PISO[PV()]||0))gcManda({k:'tempo',nado:S.nado,cs:Math.round(n.tFim*100)});   // v37: tempo dos 100 m no ranking do Game Center
   if(ALTA&&!S.focoFim){S.focoFim=n;S.lenta=DEMO?0:1.5;corte=1}
   if(!DEMO&&(!n.remoto||SITE)&&(!SITE||SALA.on||n.i===LOCAIS()[0])&&(!S.rm||n.tFim<S.rm.t)&&n.tFim>=(PISO[PV()]||0)){               // no site o recorde vale para todos; abaixo do recorde mundial de verdade não vale
     S.rm={t:+n.tFim.toFixed(2),nome:n.nome,sp:n.parc.map(v=>+v.toFixed(2))};guarda.poe('raia-rm-'+PV(),JSON.stringify(S.rm));if(SITE&&!n.remoto)siteRecorde(PV(),S.rm.t);
@@ -3812,6 +3813,8 @@ function fotosNaTela(){
 let bigT=0;
 function anuncia(txt,dur){const b=$('#big');b.textContent=txt;b.classList.add('show');bigT=dur}
 /* v36: dentro do app de iPhone a vibração vai para o aparelho de verdade (o Safari do iPhone não tem navigator.vibrate); tipo: 'larga' ou 'chega' */
+/* v37: Game Center, só dentro do app de iPhone: tempo da prova, figurinha ganha e botão do ranking */
+function gcManda(o){try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(Object.assign({t:'gc'},o)))}catch(e){}}
 function treme(ms,tipo){try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({t:'vibra',ms:ms,k:tipo||''}));else if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 function fala(n,txt){
   if(/Perfeito|TURBO|relâmpago|Agora:/.test(txt)){const mc=txt.match(/x(\d+)/);                // a palavra salta na piscina, em cima do nadador
@@ -4763,6 +4766,8 @@ let passoAtual=1;
   /* ranking da prova, no passo 3 */
   const tm=document.createElement('details');tm.className='mais';tm.id='topMenu';tm.dataset.p='3';
   tm.innerHTML='<summary>Ranking desta prova · Top 10</summary><div class="dentro"><ol class="top" id="topMenuLista"></ol></div>';
+  if(window.ReactNativeWebView){const gb=document.createElement('button');gb.className='mini';gb.type='button';gb.textContent='Ranking no Game Center';gb.style.marginTop='8px';
+    gb.addEventListener('click',()=>gcManda({k:'abre'}));tm.querySelector('.dentro').appendChild(gb)}
   card.insertBefore(tm,$('#maisBox'));
   tm.addEventListener('toggle',()=>{if(tm.open)topMostra($('#topMenuLista'))});
   /* voltar e continuar */
@@ -4877,6 +4882,7 @@ function desafioMostra(){
 }
 $('#dsFiz').addEventListener('click',()=>{if(!dsAtual)return;const al=albumLe();al[dsAtual.id]=(al[dsAtual.id]|0)+1;
   if(!ALBT)guarda.poe('raia-album',JSON.stringify(al));
+  gcManda({k:'conquista',id:dsAtual.id});
   const bt=$('#dsFiz');bt.disabled=true;bt.textContent='Figurinha no álbum!';$('#desafio').classList.add('ganhou');albumConta()});
 /* o resultado ganha o desafio: embrulha a função que monta a tela do fim (o replay e a sala continuam chamando pelo mesmo nome) */
 const mostraFimSemDesafio=mostraFim;

@@ -3531,6 +3531,7 @@ function regraParede(n,es,prox,fim){
   popTexto(n,t,'#3EC6E0',{dx:1.7,esc:.88})}     // v34: a regra aparece menor, na borda, sem cobrir o TURBO do nadador
 function chegou(n){
   regraParede(n,iE(n.perna),-1,1);
+  if(n.humano&&!n.remoto)treme(45,'chega');
   if(n.dsq){                                                   // desclassificado: completa a prova, mas não entra na classificação nem vale recorde
     n.parc.push(n.tFim);espirra(n.x,.1,zDe(n),18,2.6);trocaControle(n);fala(n,'Desclassificado · '+dsqDe(n)[0]);
     if(S.nad.every(o=>!o.humano||o.estado==='fim')){S.fase='chegada';S.fimEm=S.t+2}
@@ -3582,7 +3583,7 @@ function passo(dt){
     if(S.marcou>=2&&S.marcou<4&&T>P.tym){S.marcou=4;anuncia('Take your marks',1.15);     // 4.1.3 e 4.3: comando do árbitro de partida, em inglês
       if(!DEMO)juiz()}
     S.nad.forEach(n=>{if(deFora(n))segue(n,dt);else if(n.estado!=='bloco')nada(n,dt)});                                 // quem queimou a largada já está nadando
-    if(T>=S.tGo){S.fase='prova';SOM.ja();estrobo();torcida(1);agita(.8)}                   // 4.1.4: sinal de partida, com o clarão do estrobo
+    if(T>=S.tGo){S.fase='prova';SOM.ja();estrobo();torcida(1);agita(.8);treme(50,'larga')}                   // 4.1.4: sinal de partida, com o clarão do estrobo
     if(typeof semaforo==='function')semaforo();                                         // botão da largada: cinza ESPERA, vermelho PARADO, verde PULAR!
   }else if(f==='prova'||f==='chegada'){
     S.dH=0;S.nad.forEach(n=>{if(n.humano)S.dH=Math.max(S.dH,distancia(n))});
@@ -3810,7 +3811,8 @@ function fotosNaTela(){
 }
 let bigT=0;
 function anuncia(txt,dur){const b=$('#big');b.textContent=txt;b.classList.add('show');bigT=dur}
-function treme(ms){try{if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+/* v36: dentro do app de iPhone a vibração vai para o aparelho de verdade (o Safari do iPhone não tem navigator.vibrate); tipo: 'larga' ou 'chega' */
+function treme(ms,tipo){try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify({t:'vibra',ms:ms,k:tipo||''}));else if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
 function fala(n,txt){
   if(/Perfeito|TURBO|relâmpago|Agora:/.test(txt)){const mc=txt.match(/x(\d+)/);                // a palavra salta na piscina, em cima do nadador
     if((!mc||+mc[1]===3||+mc[1]%5===0)&&!(/Agora:/.test(txt)&&pops.some(o=>o.n===n&&o.v>.4)))popTexto(n,txt.replace(/ ?RT .*$/,''),/TURBO/.test(txt)?'#3EC6E0':/Agora/.test(txt)?'#F2FAFC':'#FFC83D')}
@@ -4004,6 +4006,28 @@ addEventListener('keydown',e=>{
   const b=n.pad.querySelector('.ctl button[data-l="'+m[1]+'"]')||n.pad.querySelector('.ctl button');
   if(b){b.classList.add('dn');setTimeout(()=>b.classList.remove('dn'),90)}
 });
+
+/* v36: controle de videogame (PlayStation, Xbox e parecidos). L1, seta esquerda ou quadrado = braço esquerdo;
+   R1, seta direita ou bolinha = braço direito; X (A no Xbox) = chute na ondulação, cair na água e revanche.
+   O primeiro controle é o Thiago (como A e D), o segundo é o Luca (como as setas). Sem controle ligado, nada muda. */
+(function(){
+  if(!navigator.getGamepads)return;
+  const ant={},ESQ=[4,14,2,6],DIR=[5,15,1,7],OK=[0,9];
+  const tecla=code=>window.dispatchEvent(new KeyboardEvent('keydown',{code:code,bubbles:true}));
+  const visto=b=>b&&b.offsetParent!==null;
+  function olha(){
+    let gs=[];try{gs=navigator.getGamepads()||[]}catch(e){}
+    for(let i=0,j=0;i<gs.length;i++){
+      const g=gs[i];if(!g||!g.connected||!g.buttons)continue;
+      const a=ant[i]||(ant[i]={}),ap=(k,l)=>{const on=l.some(b=>g.buttons[b]&&g.buttons[b].pressed),era=a[k];a[k]=on;return on&&!era};
+      const e=ap('e',ESQ),d=ap('d',DIR),ok=ap('ok',OK);
+      if(e)tecla(j===0?'KeyA':'ArrowLeft');
+      if(d)tecla(j===0?'KeyD':'ArrowRight');
+      if(ok){const go=$('#btGo'),dn=$('#btDeNovo');
+        if(S.fase==='menu'&&visto(go))go.click();else if(S.fase==='fim'&&visto(dn))dn.click();else tecla('Space')}
+      j++}
+    requestAnimationFrame(olha)}
+  requestAnimationFrame(olha)})();
 
 /* ===== a6b: o que aparece durante a prova, o resultado e a troca de telas ===== */
 const chPB=k=>'raia-pb-'+PV()+'-'+k;

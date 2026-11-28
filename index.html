@@ -469,11 +469,11 @@ html.site .vagas{grid-template-columns:repeat(2,1fr)}
             <label class="chk"><input type="checkbox" id="narraOn"> Narrador</label>
             <label class="chk"><input type="checkbox" id="oficialOn"> Regra oficial (saída falsa e passar dos 15 m submerso desclassificam)</label>
             <label class="chk"><input type="checkbox" id="replayOn"> Replay da chegada em câmera lenta</label>
-            <label class="chk"><input type="checkbox" id="vovoOn"> Torcida da vovó</label>
+            <label class="chk"><input type="checkbox" id="vovoOn"> Torcida gritando o nome</label>
             <label class="rmrow">Quem grita <input id="vovoNome" maxlength="14" autocomplete="off" spellcheck="false"></label>
             <div class="grito" data-k="1"><span>Grito “Vai, Thiago!” <i></i></span><button class="mini" data-a="ouvir">Ouvir</button><button class="mini" data-a="pega">Usar gravação</button><button class="mini" data-a="tira" hidden>Tirar</button></div>
             <div class="grito" data-k="2"><span>Grito “Vai, Luca!” <i></i></span><button class="mini" data-a="ouvir">Ouvir</button><button class="mini" data-a="pega">Usar gravação</button><button class="mini" data-a="tira" hidden>Tirar</button></div>
-            <p class="como" id="gritoMsg">O “Vai, Thiago!” é a voz de verdade da vovó. Para o Luca, enquanto ela não grava, a torcida é uma voz gravada que chama de neto. Gravação escolhida aqui fica guardada só neste aparelho.</p>
+            <p class="como" id="gritoMsg">Por enquanto quem grita é a torcida do ginásio. Quando a vovó gravar, escolha a gravação dela aqui. Ela fica guardada só neste aparelho.</p>
             <button class="mini" id="rmZera" hidden>Apagar recorde</button>
           </div>
         </details>
@@ -1023,6 +1023,9 @@ if(location.hash.indexOf('somteste')>=0)setTimeout(somMede,300);
 
 /* ===== a2b: a vovó na arquibancada (voz do aparelho ou gravação de verdade) ===== */
 const VOVO={nome:'Vovó',voz:null,ultimo:0,fila:-1,ja:{},url:{},buf:{},dele:{},pulo:0,tm:0,livre:false};
+/* v35 (28/11/2026): ele mandou tirar a voz da vovó ("tá muito falso", ao lado da voz de verdade do Coach Alex) e pôr uma torcida normal;
+   a voz de verdade da mãe dele entra depois. As gravações antigas continuam no arquivo, só não tocam. Para voltar: VOVO_VOZ=true. */
+const VOVO_VOZ=false;
 const GRITOS={};
 GRITOS[HT]=['Vai, Thiago!','Vai, Thiago, vai!','Força, Thiago!','Isso, meu filho!','Nada, Thiago, nada!'];
 GRITOS[HL]=['Vai, Luca!','Vai, Luca, vai!','Vai, neto!','Força, Luca!','Vai, meu neto!','Isso, meu neto!','Nada, Luca, nada!'];
@@ -1045,8 +1048,8 @@ function vovoDestrava(){
   if(!temFala||VOVO.livre||!S.som||(!S.vovo&&!S.narra))return;VOVO.livre=true;
   try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}
 }
-function balao(txt){
-  const b=$('#vovo');if(!b)return;b.textContent='📣 '+VOVO.nome+': '+txt;b.classList.add('show');
+function balao(txt,quem){
+  const b=$('#vovo');if(!b)return;b.textContent='📣 '+(quem||VOVO.nome)+': '+txt;b.classList.add('show');
   clearTimeout(VOVO.tm);VOVO.tm=setTimeout(()=>b.classList.remove('show'),2000);
 }
 
@@ -1093,6 +1096,9 @@ function grita(i,forte,teste){
   if(!teste&&!falaLivre()){VOVO.fila=i;return}                          // o narrador está falando: ela espera a vez em vez de falar por cima
   VOVO.ultimo=agora;VOVO.fila=-1;
   const l=GRITOS[i];let txt=l[0];
+  if(!VOVO_VOZ&&!VOVO.dele[q.k]){            // v35: torcida normal do ginásio no lugar da voz (só gravação escolhida no aparelho ainda toca)
+    const lt=l.filter(x=>!/neto|filho/i.test(x));if(VOVO.ja[i]&&!teste)txt=lt[1+Math.floor(Math.random()*(lt.length-1))];
+    VOVO.ja[i]=true;balao(txt,'Torcida');agita(forte?1:.7);palmas(forte?1.4:.9,.05);return}
   if(!tocaGrito(q.k,forte&&!teste)){
     const gv=typeof LOCU==='object'?(!SITE&&i===HL?GRITOV.neto:GRITOV.vai):null;
     if(gv){let j=Math.floor(Math.random()*gv.length);if(j===VOVO.ultJ)j=(j+1)%gv.length;VOVO.ultJ=j;txt=gv[j][0];          // torcida gravada, sem nome: voz natural no lugar da voz do aparelho
@@ -4621,16 +4627,16 @@ cn.addEventListener('input',()=>{VOVO.nome=cn.value.trim().slice(0,14)||'Vovó';
 const gm=$('#gritoMsg');let kSom=1;
 function pintaGritos(){
   $$('.grito').forEach(g=>{const k=+g.dataset.k,dele=!!VOVO.dele[k],mae=!!GRITO_MAE[k];
-    g.querySelector('[data-a="pega"]').textContent=dele?'Trocar gravação':mae?'Usar outra gravação':'Usar gravação';
+    g.querySelector('[data-a="pega"]').textContent=dele?'Trocar gravação':'Usar gravação';
     g.querySelector('[data-a="tira"]').hidden=!dele;
-    g.querySelector('i').textContent=dele?'gravação deste aparelho':mae?'voz de verdade da vovó':'torcida gravada, sem o nome'});
+    g.querySelector('i').textContent=dele?'gravação deste aparelho':'torcida do ginásio'});
 }
 const dizGrito=(txt,ok)=>{gm.textContent=txt;gm.classList.toggle('ok',!!ok);pintaGritos()};
 $$('.grito button').forEach(b=>b.addEventListener('click',()=>{
   const k=+b.closest('.grito').dataset.k,a=b.dataset.a;
   if(a==='ouvir')ouveVovo(k===1?HT:HL);
   else if(a==='pega'){kSom=k;$('#arqSom').click()}
-  else{tiraGrito(k);dizGrito(GRITO_MAE[k]?'Voltou para a voz de verdade da vovó.':'Voltou para a voz do aparelho.',true)}
+  else{tiraGrito(k);dizGrito('Voltou para a torcida do ginásio.',true)}
 }));
 $('#arqSom').addEventListener('change',e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
